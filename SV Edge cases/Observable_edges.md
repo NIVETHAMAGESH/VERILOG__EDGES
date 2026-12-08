@@ -43,7 +43,8 @@ endmodule
 
 
 ## 6. Generic rule
-Blocking assignments (=) for combo logic
+Blocking assignments (=) for combinational logic
+
 Non-blocking assignments (<=) for sequential logic
 
 ## 7. Challenge 1 : Without using the "always" keyword illustrate its behaviour using "initial" construct
@@ -68,13 +69,15 @@ Note :
 `forever` is `non-synthesizable`
 
 ## 8. Chanllenge 2 : Having a `full adder` module constructed
-To have a 4-bit FA: instantiate 4 copies
+To have a 4-bit FA: instantiate 3 copies
 
-To have a 8-bit FA: instantiate 8 copies
+To have a 8-bit FA: instantiate 7 copies
 
-what if the adder is of 32 bits / 64 bits ?
+n bits adder --? (n-1) copies/instances of Fulladder
 
->use : generate , endgenerate construct (synthesizable)
+what if the adder is of 32 bits / 64 bits ? Do we will instantiate that many times?
+
+>use : `generate` , `endgenerate` construct (synthesizable)
 
 ## 9. Ports connectivity
 
@@ -98,7 +101,7 @@ Note :
 
  `multiple assignments to a single net` can be resolved using `wand`/`wor` else it leads to `unknown value(X)`
 
-`multiple assignments to a reg` eventually evaluates to `0/1` 
+`multiple assignments to a reg` eventually evaluates to `0/1` still `unknown value(X)`
 
 
 ## 11. SYNTHESIS : The tool infers `logic from the HDL` source ,`maps` the inferred logic to the `technology library macros` and `optimizes` the circuit to meet `constraints`
@@ -164,10 +167,135 @@ Reason : real / int assignments may vary
 
 
 ## 15. Vector and Array difference
- `output logic cmd[2`] is equivalent to `output logic cmd[0:1]`
+ `output logic cmd[2]` is equivalent to `output logic cmd[0:1]`
  --`unpacked array` containing two 1-bit logic elements
 
 whereas
-output logic `[1:0] cmd` - `two bit vector`
+`output logic [1:0] cmd` - `two bit vector`
+
+
+## 16. #0 Zero delay
+>A scheduling mechanism used to force a statement or a procedural block to execute at the `very end` of the current simulation time step
+
+> lets say there exists 2 or 3 procedural blocks that start exec in same time step, but when you intend to execute a particular block at last (irrespective of any delay) use #0
+
+#0 versus a nonblocking assignment
+
+```systemverilog
+module test;
+  logic a = 1'b0;
+
+  initial begin
+    a <= 1'b1;
+    #0;
+    $display("a = %b", a);
+  end
+endmodule
+```
+output : `a = 0`
+
+Why?
+
+>a <= 1'b1 schedules an update for the NBA region.
+
+>#0 suspends the process and schedules its resumption in the Inactive region.
+
+>The $display executes in the Inactive region, before the NBA update.
+
+>Therefore, a still has its old value, 0, when displayed.
+
+>Also, #0 is generally `not synthesizable` as hardware logic. Treat it as a simulation scheduling mechanism, not as a hardware delay.
+
+
+
+## 17.Bitwise operators
+### Reduction AND:
+
+```systemverilog
+4'b11x1 -> x --The unknown bit could be zero or one
+4'b10x1 -> 0 -- The known zero dominates the unknown
+^4'b10x1  -> x 
+~^4'b10x1 -> x  
+```
+```systemverilog
+logic [3:0] valid;
+if (&valid)
+    $display("All valid");
+else
+    $display("Not all valid");
+```
+
+
+>This executes the else branch if &valid is either `0` or `x`, but that is not our intent
+
+>better to use `if ((^valid) === 1'bx)` or `isunknown($valid)`
+
+## 18. event (->) [Refer Here For indepth concepts of event](https://chipverify.com/systemverilog/systemverilog-event)
+
+>like a doorbell
+
+>useful to create custom triggerings
+
+> `non-synthesizable` construct
+
+
+```systemverilog
+event ev;
+
+-> ev;       // Trigger the event
+@ev;         // Wait for the event to occur
+```
+```systemverilog
+module adder(
+    input [3:0] a, b,
+    output reg [4:0] c);
+
+    event disp;
+
+always @(a or b)
+    begin 
+        c = a + b;
+        ->disp;
+    end
+
+always @(disp)
+    $display("c = %0d", c);
+endmodule
+```
+
+### NOTE:
+
+>-> - immediate trigger 
+
+>->> - schedule the trigger for later in the current simulation time slot.
+
+
+## 20. Synthesis ignores variable declaration assignments (i.e) initilaizations 
+
+> Do it seperately in a initial condstruct if needed
+
+```systemverilog
+reg [3:0] count =4'b0100; -- wrong usage
+```
+Do instead
+```systemverilog
+reg [3:0] count ;
+
+always @(posege clk) begin
+    if(rst)
+        count <= 4'b0100;
+    else
+        count <= count + 4'd1;
+end
+```
+## 21. Elaboration 
+
+> Expand function calls
+
+>Propogate constants
+
+>Remove dead code
+
+>unroll loops
 
 

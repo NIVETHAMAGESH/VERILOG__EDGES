@@ -7,7 +7,19 @@
 
 >Acts as reg as well as net/wire
 
->a logic variable cannot be driven by multiple drivers such as when you are modeling a bidirectional bus.
+>a logic variable cannot be driven by multiple drivers such as when you are modeling a bidirectional bus(inout)
+
+>cannot be `inout`.A inout cannot be modelled as logic and viceversa
+
+>Both are writable and readble (logic and inout) , the thing is inout specifies direction not data type, whereas logic specifies the data type
+```systemverilog
+input logic
+output logic 
+```
+both are possible 
+>But `one drive` and `multiple reads` are only allowed to the logic
+
+>`inout` describes `a bidirectional port` connection — the module can both receive from and drive the connection. logic is a variable data type that can be read and written, but it is not inherently bidirectional and is intended for a `single driver`.
 
 ## Corner case:
 ### case 1:
