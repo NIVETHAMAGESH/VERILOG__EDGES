@@ -1,73 +1,98 @@
-# FRONTEND : Specification - Architecture - Behavioural_model - RTL - Verification -Synthesis(GLS) - DFT->
-# BACKEND  : ->Floorplanning - Placement - CTS - Routing - STA - PD - DRC - LVS - GDSII
+# SystemVerilog `logic` — Behavior & Edge Cases
 
+Notes on SystemVerilog `logic` semantics, `inout` port distinctions, multiple-driver rules, and clock-domain crossing (CDC) hardware intuition.
 
-## LOGIC:
->unsigned - 4 state (0,1,x,z) 
-
->Acts as reg as well as net/wire
-
->a logic variable cannot be driven by multiple drivers such as when you are modeling a bidirectional bus(inout)
-
->cannot be `inout`.A inout cannot be modelled as logic and viceversa
-
->Both are writable and readble (logic and inout) , the thing is inout specifies direction not data type, whereas logic specifies the data type
-```systemverilog
-input logic
-output logic 
+```text
+FRONTEND : Specification - Architecture - Behavioral_model - RTL - Verification - Synthesis (GLS) - DFT ->
+BACKEND  : -> Floorplanning - Placement - CTS - Routing - STA - PD - DRC - LVS - GDSII
 ```
-both are possible 
->But `one drive` and `multiple reads` are only allowed to the logic
 
->`inout` describes `a bidirectional port` connection — the module can both receive from and drive the connection. logic is a variable data type that can be read and written, but it is not inherently bidirectional and is intended for a `single driver`.
+## LOGIC
 
-## Corner case:
-### case 1:
+> Unsigned - 4-state (0, 1, x, z)
+
+> Acts as `reg` as well as `net`/`wire`
+
+> A `logic` variable cannot be driven by multiple drivers, such as when modeling a bidirectional bus (`inout`)
+
+> Cannot be `inout`. An `inout` cannot be modeled as `logic`, and vice versa.
+
+> Both are writable and readable (`logic` and `inout`); `inout` specifies direction rather than data type, whereas `logic` specifies the data type.
+
+```systemverilog
+input  logic
+output logic
+```
+
+Both are possible.
+
+> But `one driver` and `multiple reads` are only allowed on a `logic` variable.
+
+> `inout` describes a `bidirectional port` connection — the module can both receive from and drive the connection. `logic` is a variable data type that can be read and written, but it is not inherently bidirectional and is intended for a `single driver`.
+
+## Corner cases
+
+### Case 1:
+
 ```systemverilog
 logic a;
 always_ff @(posedge clk)
     a <= x & y;
 assign a = x | y;
 ```
-Here:
-`always_ff` drives a
-`assign` also drives a
-trying to drive the same logic from two places is illegal.
 
-### case 2:Diff clocks:
+Here:
+`always_ff` drives `a`
+`assign` also drives `a`
+Trying to drive the same `logic` from two places is illegal.
+
+### Case 2: Diff clocks
+
 ```systemverilog
 logic a;
-always_ff @(posedge clk)
+always_ff @(posedge clk1)
     a <= x & y;
 always_ff @(posedge clk2)
     a <= x | y;
 ```
-trying to drive the same logic from two places though the clk differs is illegal.
 
+Trying to drive the same `logic` from two places, even though the clock differs, is illegal.
 
 Assume `clk1` and `clk2` are completely different and asynchronous clocks.
+
 ## 1. What happens to the already stored value?
- initially:
+
+Initially:
+
 ```text
 a = 0
 ```
+
 Then `clk1` has a rising edge:
+
 ```text
 clk1 ↑
 a <= x
 ```
+
 If:
+
 ```text
 x = 10
 ```
+
 then:
+
 ```text
 a = 10
 ```
+
 The value remains stored:
+
 ```text
 a = 10
 ```
+
 It does **not** disappear just because time passes.
 Now suppose `clk2` has a rising edge:
 
@@ -77,11 +102,13 @@ a <= y
 ```
 
 If:
+
 ```text
 y = 20
 ```
 
 then conceptually:
+
 ```text
 a = 20
 ```
@@ -151,11 +178,13 @@ always_ff @(posedge clk1)
 always_ff @(posedge clk2)
     a <= y;
 ```
+
 is not a valid way to describe `one normal sequential storage element`.
 
 `always_ff` is intended to enforce the idea that a variable has a single sequential/procedural driver.
 
 ## 3. What if we implement it using two flip-flops?
+
 ```systemverilog
 logic a1;
 logic a2;
@@ -174,7 +203,6 @@ Now the hardware is clear:
 x ──────────────►│  FF1  │──── q1
 clk1 ───────────►│       │
                  └───────┘
-
 
                  ┌───────┐
 y ──────────────►│  FF2  │──── q2
@@ -213,9 +241,11 @@ a2 ──┘
 Now the hardware behavior is well-defined.
 
 ## 4. The important distinction: `logic` is not a physical flip-flop
+
 ```systemverilog
 logic a;
 ```
+
 It does NOT by itself mean:
 
 ```text
@@ -223,9 +253,11 @@ It does NOT by itself mean:
         │  FF  │
         └──────┘
 ```
+
 The surrounding RTL determines what hardware is inferred.
 
-> `logic` is a data type.  
+> `logic` is a data type.
+>
 > `always_ff`, `always_comb`, `assign`, module connections, etc. determine how it is driven and what hardware may be inferred.
 
 ## Clock-Domain Crossing (CDC)
@@ -254,7 +286,8 @@ Depending on the signal and protocol, CDC can involve:
 
 The exact solution depends on what information is being transferred.
 
-## suppose :
+## Suppose:
+
 ```systemverilog
 module block1(input logic clk1);
     logic a;
@@ -263,6 +296,7 @@ module block1(input logic clk1);
         a <= x;
 endmodule
 ```
+
 ```systemverilog
 module block2(input logic clk2);
     logic a;
@@ -271,21 +305,25 @@ module block2(input logic clk2);
         a <= y;
 endmodule
 ```
->`block1.a` `block2.a` are completely different 
 
+> `block1.a` and `block2.a` are completely different.
 
+> Multiple `assign` statements to different bits are legal.
+>
+> Generally legal since `different parts of the vector` are driven.
 
->Multiple `assign statements to different bits is legal`
->Generally legal since `different parts of the vector` are driven.
 ```systemverilog
 logic [3:0] a;
 assign a[1:0] = x;
 assign a[3:2] = y;
 ```
-## ILLEGAL drives for a single logic 
-1. Two always_comb blocks → same logic
-2. always_comb + always_ff
-3. always_ff + always_ff, same clock
-4. Two always_ff blocks, different clocks
-5. always_ff + continuous assignment
-----
+
+## ILLEGAL drives for a single logic
+
+1. Two `always_comb` blocks → same `logic`
+2. `always_comb` + `always_ff`
+3. `always_ff` + `always_ff`, same clock
+4. Two `always_ff` blocks, different clocks
+5. `always_ff` + continuous assignment
+
+---

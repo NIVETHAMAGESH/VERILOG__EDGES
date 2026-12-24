@@ -3,39 +3,40 @@
 ## Lesson 1: Blocking vs. Nonblocking Assignments
 
 ### Simulation Time Slot — Execution Order
->`Preponed`
+
+> `Preponed`
 
 Sample stable values.
 
->`Active`
+> `Active`
 
-Blocking assignments evaluate RHS of NBAs.
+Blocking assignments; evaluate RHS of NBAs.
 
 Continuous assignments.
 
-$display statements.
+`$display` statements.
 
 Evaluate inputs / update outputs of primitives.
 
->`Inactive`
+> `Inactive`
 
-#0 blocking assignments.
+`#0` blocking assignments.
 
->`NBA (Nonblocking Assignment)`
+> `NBA (Nonblocking Assignment)`
 
-Non-blocking assignments.
+Nonblocking assignments.
 
->`Observed`
+> `Observed`
 
 Evaluate assertions.
 
->`Reactive`
+> `Reactive`
 
 Execute testbench program block statements.
 
->`Postponed`
+> `Postponed`
 
-$monitor, $strobe
+`$monitor`, `$strobe`.
 
 ## Flow
 
@@ -48,7 +49,7 @@ Note: The scheduler may iterate through earlier regions within the same time slo
 SystemVerilog does not necessarily update every variable at the same instant. Procedural statements execute in a defined order within a process, while nonblocking assignments schedule their left-hand-side updates for the NBA (Nonblocking Assignment) region.
 
 | Construct | Meaning | When the value changes |
-|---|---|---|
+| :--- | :--- | :--- |
 | `=` (blocking assignment) | Evaluate the RHS and assign it to the LHS | Immediately when the statement executes |
 | `<=` (nonblocking assignment) | Evaluate the RHS now, schedule the LHS update | Later, in the NBA region |
 | `$display` | Print values when the statement executes | At the point `$display` is reached |
@@ -70,7 +71,7 @@ module tb;
         c <= b;
 
         $display("a=%0b b=%0b c=%0b", a, b, c);
-        $strobe ("a=%0b b=%0b c=%0b", a, b, c);
+        $strobe("a=%0b b=%0b c=%0b", a, b, c);
     end
 endmodule
 ```
@@ -78,7 +79,7 @@ endmodule
 ### 3. Execution trace
 
 | Step | Statement / action | `a` | `b` | `c` | Explanation |
-|---:|---|---:|---:|---:|---|
+| ---: | :--- | ---: | ---: | ---: | :--- |
 | 1 | `a = 0;` | 0 | X | X | Blocking assignment updates immediately |
 | 2 | `b = 0;` | 0 | 0 | X | Blocking assignment updates immediately |
 | 3 | `c = 0;` | 0 | 0 | 0 | Blocking assignment updates immediately |
@@ -101,12 +102,10 @@ a=1 b=1 c=1
 For this example, the most important sequence is:
 
 | Region | What happens here | Relevance to the example |
-|---|---|---|
+| :--- | :--- | :--- |
 | Active | Ordinary module procedural code executes; blocking assignments update immediately; RHS of nonblocking assignments is evaluated | `a = 1`, `b = a`, `c <= b`, and `$display` execute here |
 | NBA | Scheduled nonblocking-assignment LHS updates are applied | `c` becomes 1 |
 | Postponed | End-of-time-slot observation tasks such as `$strobe` report settled values | `$strobe` reports `c = 1` |
-
-
 
 ### 5. Quiz
 
@@ -119,7 +118,7 @@ initial begin
     x = 0;
     x <= 1;
     $display("display: x=%0b", x);
-    $strobe ("strobe : x=%0b", x);
+    $strobe("strobe : x=%0b", x);
 end
 ```
 
@@ -128,11 +127,11 @@ end
 Correct answer:
 
 | Task | Output | Why |
-|---|---|---|
+| :--- | :--- | :--- |
 | `$display` | `display: x=0` | The NBA update has not happened when `$display` executes |
 | `$strobe` | `strobe : x=1` | `$strobe` reports the value at the end of the time slot |
 
-## Lesson 2 : Why clocked `always` blocks can see old values
+## Lesson 2: Why clocked `always` blocks can see old values
 
 Consider:
 
@@ -147,7 +146,7 @@ always @(posedge clk)
 Both processes wake up on the same rising edge. Their Active-region execution order is not guaranteed. The display can observe the old value of `q`, because the nonblocking update to `q` happens later in the NBA region.
 
 | Concept | Key point |
-|---|---|
+| :--- | :--- |
 | Clock edge | Triggers both `always` blocks |
 | Active region | Both blocks execute; order between independent processes is not guaranteed |
 | NBA region | The scheduled update to `q` occurs |
@@ -158,7 +157,7 @@ For reliable testbench sampling, use an appropriate clocking block or sample aft
 ## Quick revision sheet
 
 | Remember this | Short explanation |
-|---|---|
+| :--- | :--- |
 | `=` | Immediate procedural update |
 | `<=` | RHS now, LHS update in NBA |
 | `$display` | Prints when executed |
